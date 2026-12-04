@@ -6,9 +6,12 @@ IR Studio connects an ESP32 to a computer over USB. The ESP32 receives signals f
 
 Developed as an academic signal processing project, IR Studio brings together embedded programming, signal acquisition, waveform visualization, and browser-to-hardware communication.
 
-> **Interface language:** French. This documentation is in English.
 >
 > **Version 1.1:** See [UPDATE-1.1.txt](UPDATE-1.1.txt) for the capture changes, hexadecimal code display, and upgrade instructions. The validation history below distinguishes the original release from subsequent updates.
+
+<img width="1892" height="912" alt="Screenshot 2026-12-04 121323" src="https://github.com/user-attachments/assets/b04c6a9c-decb-4400-bce3-b65287bd0bd6" />
+<img width="1903" height="912" alt="Screenshot 2026-12-04 121534" src="https://github.com/user-attachments/assets/355bd740-10cd-4a53-906d-90e1bd8df94d" />
+
 
 ## Contents
 
