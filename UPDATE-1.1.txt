@@ -1,0 +1,42 @@
+IR STUDIO 1.1 — UPDATE
+
+1. Export your current command library as JSON before changing anything.
+2. Open firmware/IRStudio/IRStudio.ino from THIS updated folder.
+3. Keep all FIVE sketch files together:
+   IRStudio.ino, IRStudio.cpp, IRStudio.h, SignalCodec.h, CaptureAnalysis.h.
+4. Use the existing dependency versions:
+   ESP32 board package 2.0.17
+   IRremoteESP8266 2.8.6
+   ArduinoJson 6.21.5
+5. Verify and upload the firmware, then close Arduino's Serial Monitor.
+6. Stop the OLD local server. Run py start-local.py from THIS folder.
+7. Open the same localhost address and force-refresh with Ctrl+F5.
+8. Connect the ESP32; its reported firmware should be 1.1.0.
+9. Choose TV / commande courte for your TV remote.
+10. Start capture, RELEASE the remote during preparation, and wait for
+    En écoute before briefly pressing the button.
+
+NEW BEHAVIOR
+- A 120 ms quiet guard precedes capture.
+- TV mode can select a validated complete NEC frame from a longer capture.
+- Recognizable orphan NEC repeats/fragments cause a bounded retry.
+- AC and other recognized protocols retain their measured sequences.
+- Code hexadécimal displays the decoded value and bit count.
+- Unknown protocols display Non décodé, without inventing a code.
+- Acquisition metadata is retained in exported command files.
+
+EXISTING TEST CAPTURE
+IR-Studio-Recovered-NEC.json can be imported using Bibliothèque > Importer.
+It contains the complete NEC frame from the supplied longer recording:
+67 intervals, 67822 microseconds, NEC 32 bits, 0x00FF7887.
+Importing it adds a command; it does not replace your original recordings.
+
+LIMITS
+This is a conservative NEC recovery, not a universal decoder.
+The original 39.8 ms pauses despite a reported 15 ms capture setting do
+not establish a specific hardware/timer cause.
+A physical replay test is still required on your ESP32 and appliance.
+
+This local updater was assembled while the remote build workspace was
+unavailable. Its source anchors are checked before creating outputs.
+The old tests shipped in the original archive are not a new test report.

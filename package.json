@@ -1,0 +1,10 @@
+{
+  "name": "ir-studio",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check site/assets/js/app.js && node --check site/assets/js/waveform.js && node --check site/assets/js/serial.js && node --check site/assets/js/signals.js && node --check site/assets/js/storage.js"
+  }
+}
