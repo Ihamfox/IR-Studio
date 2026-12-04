@@ -1,190 +1,416 @@
-> Mise à jour 1.1 : consultez `UPDATE-1.1.txt` à la racine du projet pour les nouveaux états de capture, le code hexadécimal et la procédure de mise à jour. Les sections historiques ci-dessous proviennent du pack initial.
-
 # IR Studio
 
-**Acquisition, visualisation et reproduction de signaux infrarouges avec un ESP32 et une interface web.**
+**Capture, visualize, save, and replay infrared remote signals with an ESP32 and a web dashboard.**
 
-Le site communique avec l’ESP32 par USB. La carte reçoit les signaux de votre télécommande, transmet leurs durées au navigateur et reproduit les commandes choisies avec votre émetteur infrarouge.
+IR Studio connects an ESP32 to a computer over USB. The ESP32 receives signals from an infrared remote, sends their timing data to the browser, and reproduces saved commands through an infrared transmitter.
 
-## Démarrage rapide
+Developed as an academic signal processing project, IR Studio brings together embedded programming, signal acquisition, waveform visualization, and browser-to-hardware communication.
 
-1. **Téléversez le nouveau firmware** `firmware/IRStudio/IRStudio.ino` sur l’ESP32. Le programme initial avec les lettres `R` et `S` doit être remplacé : le dashboard échange des messages JSON contenant les signaux complets.
-2. **Fermez le moniteur série Arduino**, ainsi que tout autre logiciel utilisant le port de la carte.
-3. **Ouvrez le site en HTTPS**, ou lancez `python start-local.py` et ouvrez `http://localhost:8000` dans Chrome sur votre PC.
-4. Branchez la carte avec un **câble USB permettant le transfert de données**, puis cliquez sur **Connecter l’ESP32** et sélectionnez son port.
-5. Lancez une réception, pointez la télécommande vers le récepteur et appuyez brièvement sur un bouton. Donnez un nom à la commande et enregistrez-la.
-6. Orientez votre émetteur vers l’appareil, choisissez la commande sauvegardée et lancez l’envoi.
+> **Interface language:** French. This documentation is in English.
+>
+> **Version 1.1:** See [UPDATE-1.1.txt](UPDATE-1.1.txt) for the capture changes, hexadecimal code display, and upgrade instructions. The validation history below distinguishes the original release from subsequent updates.
 
-Vous pouvez d’abord explorer l’interface en **mode démonstration**. Les signaux de démonstration sont des exemples illustratifs ; ils ne constituent pas une bibliothèque de codes universels.
+## Contents
 
-## Contenu du dossier
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Repository structure](#repository-structure)
+- [Firmware installation](#firmware-installation)
+- [Running the dashboard](#running-the-dashboard)
+- [Using IR Studio](#using-ir-studio)
+- [Understanding captured signals](#understanding-captured-signals)
+- [Air-conditioner remotes](#air-conditioner-remotes)
+- [Troubleshooting](#troubleshooting)
+- [Limits and compatibility](#limits-and-compatibility)
+- [Validation history](#validation-history)
+- [Technical references](#technical-references)
 
-| Élément | Utilité |
+## Features
+
+- **Capture infrared signals** from remote controls using an ESP32 and an IR receiver.
+- **Visualize pulse timings** with waveform inspection, zoom, and CSV export.
+- **Inspect capture information**, including duration, interval count, identified protocol, and configured transmission carrier.
+- **View decoded hexadecimal information** when available in version 1.1.
+- **Save and organize commands** by name and device.
+- **Replay saved signals** through an IR transmitter connected to the ESP32.
+- **Adjust transmission settings**, including carrier frequency, total emissions, and the gap between emissions.
+- **Export and import command libraries** as JSON files.
+- **Explore the interface in demonstration mode** without connecting hardware.
+- **Run locally or on static hosting**, without an application backend, user account, database, or API key.
+
+Demonstration signals are illustrative examples. They are not a universal remote-code database.
+
+## Requirements
+
+### Hardware
+
+- A compatible ESP32 development board.
+- An infrared receiver compatible with the remote being tested.
+- An infrared transmitter circuit with suitable resistors and driver components.
+- A USB cable that supports data transfer.
+- An infrared remote and the appliance to test.
+
+### Software
+
+- Arduino IDE or PlatformIO to build and upload the firmware.
+- A desktop browser supporting the Web Serial API, such as Chrome.
+- Python 3 if running the included local server.
+
+The dashboard itself requires no frontend dependency installation or build step.
+
+### Default configuration
+
+| Setting | Value |
 | --- | --- |
-| `site/` | Tous les fichiers du site à héberger. Aucune compilation nécessaire. |
-| `firmware/IRStudio/` | Projet Arduino complet : sketch `.ino`, implémentation `.cpp` et fichiers `.h`. |
-| `firmware/platformio.ini` | Configuration alternative pour PlatformIO. |
-| `start-local.py` | Petit serveur local Python, sans dépendance supplémentaire. |
-| `docs/FIRMWARE.md` | Installation détaillée et fonctionnement du firmware. |
-| `docs/PROTOCOL.md` | Format des échanges entre navigateur et carte. |
-| `docs/TESTS.md` | Vérifications logicielles et procédure d’essai sur le matériel. |
-| `tests/` | Tests automatisés JavaScript et tests C++ des durées du firmware. |
+| IR receiver pin | GPIO 16 |
+| IR transmitter control pin | GPIO 17 |
+| USB serial baud rate | 115200 |
+| Reference board | Classic ESP32 / ESP32 Dev Module |
+| PlatformIO board ID | `esp32dev` |
 
-## Installer le firmware
+The provided configuration targets a classic ESP32, such as an ESP32-WROOM development board. ESP32-C3, ESP32-S3, and boards that reserve particular pins for PSRAM may require changes to the board configuration or pin assignments.
 
-La configuration fournie vise un **ESP32 classique**, par exemple un ESP32 Dev Module / WROOM. Les variantes C3, S3 ou les cartes réservant certaines broches à la PSRAM peuvent demander une adaptation de la configuration et des broches.
+## Quick start
 
-### Avec Arduino IDE
+1. **Upload the supplied firmware.** Open `firmware/IRStudio/IRStudio.ino` and upload it to the ESP32. Keep every file in the sketch folder together.
+2. **Close other serial applications.** Close Arduino Serial Monitor, Serial Plotter, and any other application or browser tab using the board's serial port.
+3. **Start the dashboard locally.** From the project directory, run:
 
-La configuration de référence est :
+   ```sh
+   python start-local.py
+   ```
 
-| Composant | Version |
+   On Windows, you can use:
+
+   ```powershell
+   py start-local.py
+   ```
+
+4. Open **http://localhost:8000** in a supported desktop browser.
+5. Click **Connecter l’ESP32** to connect, then select the board's serial port.
+6. Start a capture, wait until the dashboard indicates that it is listening, and briefly press a button on the remote while pointing it at the receiver.
+7. Name and save the captured command.
+8. Point the IR transmitter at the appliance and send the saved command.
+
+> The dashboard requires the supplied firmware, which exchanges structured JSON messages containing complete signal data. The original prototype controlled with the letters `R` and `S` is not compatible with this dashboard.
+
+You can also explore the interface in demonstration mode before connecting the ESP32.
+
+## Repository structure
+
+| Path | Purpose |
 | --- | --- |
-| Carte Arduino « esp32 by Espressif Systems » | `2.0.17` |
-| Bibliothèque `IRremoteESP8266` | `2.8.6` |
-| Bibliothèque `ArduinoJson` | `6.21.5` |
+| `site/` | Static dashboard files. No frontend build is required. |
+| `firmware/IRStudio/` | Arduino sketch, C++ implementation, and header files. |
+| `firmware/platformio.ini` | Alternative firmware build configuration for PlatformIO. |
+| `start-local.py` | Local Python server with no additional Python dependencies. |
+| `UPDATE-1.1.txt` | Version 1.1 changes and upgrade instructions. |
+| `docs/FIRMWARE.md` | Detailed firmware installation and implementation guide. |
+| `docs/PROTOCOL.md` | Browser-to-ESP32 communication protocol. |
+| `docs/TESTS.md` | Software verification history and hardware test procedure. |
+| `tests/` | JavaScript tests and portable C++ firmware timing tests. |
 
-1. Installez le package de cartes ESP32 dans le gestionnaire de cartes. Si nécessaire, ajoutez l’URL officielle `https://espressif.github.io/arduino-esp32/package_esp32_index.json` dans les préférences de l’IDE.
-2. Sélectionnez la version de référence indiquée ci-dessus. Les changements majeurs du cœur ESP32 peuvent modifier les API de minuterie utilisées par les bibliothèques IR.
-3. Installez les deux bibliothèques dans le gestionnaire de bibliothèques en choisissant les versions indiquées.
-4. Ouvrez `firmware/IRStudio/IRStudio.ino`. **Conservez tous les fichiers du dossier `IRStudio` ensemble**, notamment `IRStudio.cpp`, `IRStudio.h` et `SignalCodec.h` : le `.ino` seul ne contient pas tout le programme.
-5. Choisissez la carte adaptée et le port USB, puis téléversez.
-6. Fermez le moniteur série avant de connecter le navigateur.
+## Firmware installation
 
-Les broches reprennent votre prototype : **récepteur sur GPIO 16**, **émetteur sur GPIO 17**, **115200 bauds**. Pour les modifier, utilisez les constantes `kRxPin` et `kTxPin` dans `IRStudio.cpp`. Conservez le circuit émetteur et le récepteur qui fonctionnent déjà avec votre montage. La masse doit être commune. Vérifiez les tensions et le pilotage de la LED selon vos composants ; le programme ne remplace pas les résistances ou le transistor du montage.
+### Arduino IDE
 
-### Avec PlatformIO
+Use the following reference versions:
 
-Ouvrez le dossier `firmware/` avec PlatformIO, puis lancez :
+| Component | Version |
+| --- | --- |
+| **esp32 by Espressif Systems** board package | `2.0.17` |
+| **IRremoteESP8266** library | `2.8.6` |
+| **ArduinoJson** library | `6.21.5` |
+
+1. Install the ESP32 board package using Arduino IDE's Boards Manager.
+
+   If necessary, add the official board package URL in the IDE preferences:
+
+   ```text
+   https://espressif.github.io/arduino-esp32/package_esp32_index.json
+   ```
+
+2. Select the reference board-package version listed above. Major ESP32 core updates can change timer APIs used by infrared libraries.
+
+3. Install **IRremoteESP8266** and **ArduinoJson** through the Library Manager, selecting the versions above.
+
+4. Open:
+
+   ```text
+   firmware/IRStudio/IRStudio.ino
+   ```
+
+5. Keep **all files in the `IRStudio` folder together**. These include `IRStudio.cpp`, `IRStudio.h`, `SignalCodec.h`, and `CaptureAnalysis.h` when included by the version 1.1 update. The `.ino` file alone is not the complete firmware.
+
+6. Select the appropriate board and USB port, then upload the sketch.
+
+7. Close Serial Monitor and Serial Plotter before connecting from the browser.
+
+### Pin assignments and wiring
+
+The default receiver and transmitter pins are defined by `kRxPin` and `kTxPin` in `IRStudio.cpp`.
+
+Use a compatible IR receiver and transmitter circuit with a common ground. Check the receiver supply voltage, signal voltage, and LED driver requirements for the components in your setup.
+
+The firmware does not replace the resistors, transistor, or other driver components required by the hardware.
+
+### PlatformIO
+
+Open the `firmware/` directory in PlatformIO, or run the following commands from that directory:
 
 ```sh
 pio run
 pio run --target upload
 ```
 
-La configuration épingle la plateforme `espressif32@6.9.0` et la carte `esp32dev`. Adaptez la carte si nécessaire. PlatformIO télécharge les dépendances lors de la première compilation.
+The supplied configuration pins:
 
-## Ouvrir et héberger le site
+- Platform: `espressif32@6.9.0`
+- Board: `esp32dev`
 
-### Essai sur votre PC
+PlatformIO downloads the required dependencies during the first build. Adjust the board configuration if your hardware differs from the reference setup.
 
-Depuis le dossier du projet :
+## Running the dashboard
+
+### Locally
+
+From the project directory:
 
 ```sh
 python start-local.py
 ```
 
-Sur Windows, la commande peut être :
+On Windows:
 
 ```powershell
 py start-local.py
 ```
 
-Ouvrez ensuite **http://localhost:8000**. Arrêtez le serveur avec `Ctrl+C`.
+Open:
 
-Le serveur écoute uniquement sur le PC local. Il sert le contenu de `site/`, quel que soit le dossier depuis lequel vous avez lancé le script. Si le port 8000 est occupé :
+```text
+http://localhost:8000
+```
+
+Keep the terminal open while using the dashboard. Stop the server with **Ctrl+C**.
+
+The server listens only on the local computer and serves the `site/` directory relative to the script's location.
+
+If port `8000` is already in use:
 
 ```sh
 python start-local.py --port 8080
 ```
 
-Ne lancez pas le site en double-cliquant sur `index.html` : les modules JavaScript et les règles d’accès aux périphériques doivent être utilisés depuis une page correctement servie.
+Then open:
 
-### Hébergement
+```text
+http://localhost:8080
+```
 
-Envoyez **le contenu de `site/`** vers votre hébergeur statique, en conservant les sous-dossiers. Le fichier `index.html` doit être à la racine du dossier que vous exposez. Le site peut également être servi dans un sous-dossier.
+> Use the local server instead of opening `index.html` directly. JavaScript modules and browser access to hardware should be used from a properly served page.
 
-L’adresse publique doit utiliser **HTTPS**. Il n’y a aucun serveur applicatif, compte utilisateur, base de données distante ou clé API à configurer. Les fichiers de firmware et de documentation ne sont pas nécessaires au fonctionnement du site.
+Use the same browser profile and site address to access the same saved command library. Changing the port also changes the site's origin.
 
-Ouvrez le dashboard dans un onglet normal. Si votre hébergeur impose une politique de permissions, elle doit autoriser le port série pour le site : `Permissions-Policy: serial=(self)`. Un aperçu intégré dans une iframe peut interdire l’accès au matériel même lorsque le site lui-même est correctement configuré.
+### Static hosting
 
-Le navigateur demande explicitement quel port vous autorisez. L’hébergement du site ne donne pas automatiquement accès à votre carte à un serveur distant.
+Upload the **contents of `site/`** to a static hosting service while preserving its subdirectories.
 
-## Utiliser IR Studio
+- `index.html` must be at the root of the directory being served.
+- The public website must use **HTTPS**.
+- The dashboard can also be served from a subdirectory.
+- No application backend, database, account system, or API key is required.
+- The ESP32 still connects to the user's computer over USB.
 
-### Recevoir une commande
+Keep the files under `site/downloads/` if you want the dashboard's firmware download link to remain available.
 
-1. Connectez l’ESP32.
-2. Choisissez les paramètres de réception. Une pause de fin de trame courte convient à de nombreuses télécommandes TV ; une pause plus longue peut être utile pour les trames de climatiseur composées de plusieurs parties.
-3. Démarrez l’écoute. La carte efface son ancienne capture et attend un nouveau signal.
-4. Appuyez brièvement sur le bouton de la télécommande en visant le récepteur.
-5. Inspectez la courbe et nommez le signal, par exemple **TV salon — Volume +**.
-6. Enregistrez-le dans la bibliothèque du navigateur.
+Open the dashboard in a normal browser tab. Embedded previews or iframes may prevent hardware access.
 
-La réception peut être annulée et s’arrête automatiquement après le délai choisi. Une capture dépassant la capacité prévue est signalée comme une erreur ; le firmware ne l’enregistre pas silencieusement en la tronquant.
+If the host applies a permissions policy, it must allow serial access for the site:
 
-### Envoyer une commande
+```http
+Permissions-Policy: serial=(self)
+```
 
-1. Sélectionnez une commande réelle dans la bibliothèque.
-2. Vérifiez la porteuse configurée, le nombre d’émissions et l’intervalle entre les émissions si vous les avez modifiés.
-3. Orientez la LED infrarouge vers l’appareil et lancez l’envoi.
+The browser asks the user to select and authorize a serial port. Hosting the dashboard does not automatically grant a remote server access to the ESP32.
 
-**« Signal transmis » signifie que la carte a terminé l’émission.** Le système ne reçoit pas d’accusé de réception de la TV ou du climatiseur. Vérifiez visuellement que l’appareil a exécuté l’action.
+## Using IR Studio
 
-Le nombre d’émissions correspond au nombre total de répétitions de la séquence enregistrée. Par exemple, `1` envoie une fois et `3` envoie trois fois. Certains protocoles utilisent des trames de répétition particulières ou des bits alternants : rejouer une séquence brute n’implémente pas automatiquement toute leur logique.
+### Capture a command
 
-### Bibliothèque et sauvegardes
+1. Connect the ESP32.
+2. Open **Recevoir** — Receive.
+3. Select the appropriate capture settings.
+4. Start the capture and wait until the dashboard indicates that it is listening.
+5. Point the remote at the receiver and briefly press the desired button.
+6. Inspect the waveform and capture information.
+7. Give the command a descriptive name, such as **Living room TV — Volume up**.
+8. Save it to the command library.
 
-Les commandes sont stockées dans le navigateur, pour l’adresse du site utilisée. Vous pouvez les nommer, les regrouper par appareil, les retrouver, les modifier et les supprimer.
+A shorter end-of-frame gap suits many TV remotes. A longer gap may be useful for air-conditioner messages containing several parts.
 
-Utilisez **Exporter** pour conserver un fichier JSON de sauvegarde, puis **Importer** pour le charger sur un autre PC ou une autre adresse du site. L’import vérifie le format et les limites des signaux avant de modifier la bibliothèque. Un fichier invalide ne doit pas produire une bibliothèque partiellement importée.
+An unsuitable gap can split a message or combine repeated transmissions. Use the capture type appropriate for the remote and follow the version-specific guidance in `UPDATE-1.1.txt`.
 
-Un changement de domaine, de profil de navigateur ou l’effacement des données du site peut rendre votre bibliothèque locale indisponible. Le mode privé peut aussi supprimer ses données à la fermeture. **Exportez vos commandes avant ces changements.** La bibliothèque physique et la démonstration sont séparées ; les exemples ne sont pas présentés comme des captures de votre matériel.
+Captures can be cancelled and stop automatically after the selected timeout. An overflowing capture is reported as an error rather than silently saved as a truncated signal.
 
-### Observer le signal
+### Send a command
 
-La courbe représente une **enveloppe démodulée** : des périodes de présence d’infrarouge alternent avec des pauses. L’axe horizontal représente le temps. Vous pouvez inspecter les intervalles, zoomer et exporter les durées en CSV.
+1. Select a hardware command from the library.
+2. Check the configured carrier frequency, total emissions, and gap between emissions.
+3. Point the IR transmitter at the appliance.
+4. Open **Émettre** — Send, and start the transmission.
 
-La fréquence de porteuse affichée est un **paramètre de réémission**. Le TSOP ne fournit pas la mesure directe des oscillations de la porteuse : une valeur de 38 kHz ne signifie pas que le dashboard a mesuré une porteuse à 38 kHz.
+**A successful transmission status means that the ESP32 finished emitting the signal.** The system does not receive an acknowledgement from the TV or air conditioner. Check the appliance to confirm the intended action.
 
-Lorsqu’un protocole est reconnu, son nom et les informations décodées peuvent être affichés. Une commande marquée `UNKNOWN` peut toujours contenir une séquence brute exploitable, sous réserve d’une capture complète et d’une réémission compatible.
+The emission count is the **total number of times the saved sequence is sent**:
 
-## Cas particulier des climatiseurs
-
-De nombreuses télécommandes de climatiseurs envoient **l’état complet** : marche/arrêt, température, mode et ventilation. Une capture peut donc correspondre à **Clim — Froid, 24 °C, ventilation automatique**, plutôt qu’à une opération abstraite « température + ».
-
-Nommez ces commandes comme des préréglages. Rejouer un signal ne permet pas d’inventer un autre état sans connaître le protocole correspondant. Une pause de fin de trame plus longue peut capturer les différentes parties d’un message, mais elle peut aussi réunir plusieurs répétitions. Testez le réglage sur votre télécommande.
-
-## Dépannage
-
-| Problème | À vérifier |
+| Emission count | Behavior |
 | --- | --- |
-| Le navigateur n’offre pas l’accès au port série | Utilisez un navigateur de bureau prenant en charge Web Serial, par exemple Chrome, sur HTTPS ou localhost. Ouvrez le site dans un onglet normal. |
-| Aucun port n’apparaît | Câble USB de données, carte correctement alimentée, port détecté par le système, pilote USB adapté à votre carte si nécessaire. |
-| Port occupé / connexion refusée | Fermez le moniteur série Arduino, PlatformIO et les autres onglets déjà connectés. |
-| Le port s’ouvre mais l’ESP32 n’est pas reconnu | Vérifiez que le nouveau firmware JSON est bien téléversé, et non l’ancien programme `R` / `S`. Consultez le journal. |
-| La carte redémarre à la connexion | Certaines cartes se réinitialisent à l’ouverture du port. Attendez la fin de la synchronisation. |
-| Aucun signal reçu | Broche du récepteur, alimentation, masse, orientation, distance et compatibilité de la porteuse avec le récepteur. Appuyez après le début de l’écoute. |
-| Capture trop longue / débordement | Relâchez le bouton, réduisez la pause de fin de trame si vous capturez plusieurs répétitions. Certaines trames peuvent dépasser les limites du projet. |
-| Transmission terminée, mais aucune réaction | Orientation et portée de la LED, montage émetteur, porteuse configurée, intégrité de la capture, nombre de répétitions et particularités du protocole. |
-| La clim applique plusieurs réglages | Le message capturé représente probablement un état complet ; utilisez un nom de préréglage. |
-| Commandes absentes sur un autre ordinateur | Importez votre sauvegarde JSON. Le stockage est local à chaque navigateur et à chaque origine. |
-| Import ou sauvegarde refusé | Vérifiez le format du fichier, les limites et l’espace de stockage du navigateur. Exportez les données existantes avant de nettoyer le stockage. |
+| `1` | Send the sequence once |
+| `2` | Send the sequence twice |
+| `3` | Send the sequence three times |
 
-## Portée et limites
+Some protocols use special repeat frames or alternating toggle bits. Replaying a raw sequence does not automatically implement every protocol's repeat behavior.
 
-- Le matériel reproduit des commandes **infrarouges**. Il ne transforme pas les télécommandes Bluetooth ou radio en commandes IR.
-- L’ESP32 assure les durées précises ; le navigateur transmet les données et affiche les résultats.
-- Les signaux acceptés contiennent de 3 à 2048 intervalles, chacun de 1 à 130000 µs, pour une durée totale maximale de 2 secondes par séquence.
-- La porteuse est réglable entre 30 et 60 kHz. Cela ne garantit pas que votre récepteur et votre émetteur fonctionnent de manière identique sur toute cette plage.
-- La bibliothèque est limitée à 200 commandes. La taille maximale d’un fichier d’import est de 5 Mio.
-- La reproduction brute couvre de nombreux cas, mais ne garantit pas tous les appareils ni toutes les règles de répétition d’un protocole.
-- Les essais logiciels et les essais avec votre carte sont distincts. Consultez `docs/TESTS.md` pour les vérifications effectivement réalisées et la procédure matérielle.
+### Manage and back up commands
 
-## Vérifications réalisées
+Commands are stored in the browser for the current site's origin. You can name them, associate them with devices, search for them, edit them, and delete them.
 
-Le firmware a été **compilé avec succès pour l’ESP32 `esp32dev`** avec les versions de référence. Les modules JavaScript et le transport série simulé ont passé **22 tests automatisés**. Le parcours de bureau a également été essayé en mode démonstration : capture, sauvegarde, annulation, émission simulée, visualisation, recherche et gestion des commandes, export et réimport JSON. La mise en page et le dialogue de capture ont été inspectés à une largeur de téléphone.
+Use:
 
-La capture et la réémission avec **votre montage physique** restent à tester. `docs/TESTS.md` distingue les vérifications logicielles déjà réalisées et la procédure matérielle à suivre.
+- **Exporter** — Export a JSON backup.
+- **Importer** — Import a JSON library.
 
-## Sources techniques
+Export and import are also how you move commands between computers, browser profiles, or site addresses.
 
-- [Web Serial — documentation MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API)
-- [Lire et écrire sur un port série — Chrome for Developers](https://developer.chrome.com/docs/capabilities/serial/)
-- [Contextes sécurisés — MDN](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts)
-- [IRremoteESP8266 — bibliothèque officielle](https://github.com/crankyoldgit/IRremoteESP8266)
-- [IRremoteESP8266 — questions fréquentes et cas des climatiseurs](https://github.com/crankyoldgit/IRremoteESP8266/wiki/Frequently-Asked-Questions)
-- [IRrecvDumpV2 — exemple officiel de capture](https://github.com/crankyoldgit/IRremoteESP8266/blob/v2.8.6/examples/IRrecvDumpV2/IRrecvDumpV2.ino)
-- [Récepteurs TSOP382 / TSOP384 — documentation Vishay](https://www.vishay.com/docs/82491/tsop382.pdf)
+The importer validates the file format and signal limits before updating the library. Invalid data is rejected rather than intentionally applied as a partial import.
 
-Les exemples et les captures de démonstration servent à comprendre l’interface. Les commandes destinées à votre matériel doivent être acquises et validées avec vos propres appareils.
+Export your commands before:
+
+- Switching computers or browser profiles.
+- Moving from localhost to a hosted website.
+- Changing the site's domain or port.
+- Clearing browser site data.
+- Closing a private browsing session that may discard its data.
+
+The demonstration library and hardware command library are separate.
+
+## Understanding captured signals
+
+### Waveform and timing data
+
+The waveform shows the **demodulated infrared envelope**: periods of detected infrared activity alternating with spaces.
+
+The horizontal axis represents time. You can inspect individual intervals, zoom into the waveform, and export the timing data as CSV.
+
+### Carrier frequency
+
+The displayed carrier frequency is a **transmission setting**.
+
+A TSOP-style demodulating receiver does not directly measure the original carrier oscillations. A displayed value of `38 kHz` means that transmission is configured for 38 kHz; it does not mean that the dashboard measured the remote's carrier at that frequency.
+
+### Protocol and hexadecimal code
+
+When decoding succeeds, IR Studio can display information about the recognized protocol. Version 1.1 adds the hexadecimal code field alongside the capture statistics.
+
+Decoded hexadecimal information is shown when available. A capture marked `UNKNOWN` does not necessarily have a meaningful decoded command value.
+
+The raw timing sequence remains the basis for replay. A hexadecimal value by itself is not a universal representation of every infrared command.
+
+An unidentified capture may still be usable if it contains a complete signal and the transmitter reproduces it with compatible timing and carrier settings.
+
+## Air-conditioner remotes
+
+Many air-conditioner remotes transmit a **complete operating state**, including:
+
+- Power state.
+- Temperature.
+- Operating mode.
+- Fan setting.
+
+A captured signal may therefore represent:
+
+```text
+Air conditioner — Cooling, 24 °C, automatic fan
+```
+
+rather than an abstract action such as:
+
+```text
+Temperature up
+```
+
+Name these commands as presets.
+
+Replaying a captured signal cannot generate a different operating state without knowledge of the corresponding protocol.
+
+A longer end-of-frame gap can help retain multiple parts of an AC message, but it can also combine repeated transmissions. Test the capture settings with the intended remote.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| Serial access is unavailable | Use a desktop browser supporting Web Serial, on HTTPS or localhost. Open the dashboard in a normal tab. |
+| No serial port appears | Check the USB data cable, board power, operating-system device detection, and the board's USB driver if required. |
+| Port busy or connection refused | Close Arduino Serial Monitor, Serial Plotter, PlatformIO's serial monitor, and other connected browser tabs. |
+| The port opens, but the board is not recognized | Upload the supplied JSON firmware rather than the original `R` / `S` prototype. Check the dashboard's connection messages. |
+| The board resets when connecting | Some boards reset when the serial port opens. Allow initialization and synchronization to finish. |
+| No signal is received | Check the receiver pin, power, ground, orientation, distance, and carrier compatibility. Press the remote button after listening begins. |
+| Captures have unexpected lengths | Release the remote button, wait for listening to begin, and review the capture type and end-of-frame gap. Repeated transmissions or incomplete captures can change the recorded length. |
+| The protocol is unidentified | Check capture completeness and settings. Some protocols are unsupported, and a valid raw capture may still be usable. |
+| A capture overflows or is too long | Avoid holding the button. Review the end-of-frame gap. Some signals exceed the project's capture limits. |
+| Transmission completes, but the appliance does not react | Check transmitter orientation, range, wiring, carrier frequency, capture completeness, emission count, and protocol-specific behavior. |
+| The air conditioner changes several settings | The captured command may represent a complete operating state. Save it as a preset. |
+| Commands are missing on another computer | Import the JSON backup. Storage is local to each browser profile and site origin. |
+| Import or saving is rejected | Check the file format, signal limits, and available browser storage. Export existing commands before clearing site data. |
+
+## Limits and compatibility
+
+| Item | Limit |
+| --- | --- |
+| Intervals per signal | 3–2048 |
+| Duration of one interval | 1–130,000 µs |
+| Total duration of one sequence | Up to 2 seconds |
+| Configurable transmission carrier | 30–60 kHz |
+| Saved commands | Up to 200 |
+| JSON import file size | Up to 5 MiB |
+
+Additional considerations:
+
+- IR Studio operates with **infrared** signals. It does not convert Bluetooth or radio-frequency remote commands into IR.
+- The ESP32 handles precise pulse timing. The browser exchanges data and presents the results.
+- The configurable carrier range does not guarantee that a particular receiver or transmitter works equally well across that entire range.
+- Raw replay supports many practical cases, but compatibility is not guaranteed for every appliance or protocol.
+- Software verification and testing with physical hardware are separate activities.
+
+See [docs/TESTS.md](docs/TESTS.md) for the documented checks and hardware test procedure.
+
+## Validation history
+
+The **initial release** was documented as having completed the following checks:
+
+- Successful firmware compilation for `esp32dev` with the reference dependency versions.
+- **22 automated JavaScript tests**, including simulated serial transport.
+- Desktop browser checks in demonstration mode covering capture, saving, cancellation, simulated transmission, waveform inspection, search, command management, JSON export, and JSON import.
+- Layout and capture-dialog inspection at a mobile viewport width.
+
+These results describe the original release. They should not be interpreted as a complete validation of the version 1.1 update.
+
+Physical capture and replay must be verified with the intended ESP32 board, receiver, transmitter, remote, and appliance.
+
+Consult [docs/TESTS.md](docs/TESTS.md) and [UPDATE-1.1.txt](UPDATE-1.1.txt) for the applicable verification notes and update instructions.
+
+## Technical references
+
+- [Web Serial API — MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API)
+- [Read from and write to a serial port — Chrome for Developers](https://developer.chrome.com/docs/capabilities/serial/)
+- [Secure contexts — MDN](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts)
+- [IRremoteESP8266 — official repository](https://github.com/crankyoldgit/IRremoteESP8266)
+- [IRremoteESP8266 FAQ, including air-conditioner guidance](https://github.com/crankyoldgit/IRremoteESP8266/wiki/Frequently-Asked-Questions)
+- [IRrecvDumpV2 — official capture example for version 2.8.6](https://github.com/crankyoldgit/IRremoteESP8266/blob/v2.8.6/examples/IRrecvDumpV2/IRrecvDumpV2.ino)
+- [TSOP382 / TSOP384 infrared receivers — Vishay datasheet](https://www.vishay.com/docs/82491/tsop382.pdf)
+
+---
+
+Demonstration examples explain the interface. Commands intended for real hardware should be captured and verified with the devices being used.
